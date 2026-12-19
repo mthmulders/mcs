@@ -14,6 +14,8 @@ import it.mulders.mcs.search.artifact.SearchResponse;
 import it.mulders.mcs.search.vulnerability.ComponentReportClient;
 import it.mulders.mcs.search.vulnerability.ComponentReportResponse.ComponentReport;
 import jakarta.inject.Inject;
+import java.util.Arrays;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 public class SearchCommandHandler {
@@ -39,18 +41,38 @@ public class SearchCommandHandler {
             final String outputFormat,
             final boolean reportVulnerabilities,
             final boolean copy) {
+        runSearch(query, response -> {
+            if (reportVulnerabilities) {
+                processResponse(query, response);
+            }
+            printResponse(query, response, outputFormat, reportVulnerabilities, copy);
+        });
+    }
+
+    public void searchQuiet(final SearchQuery query, final String outputFormat, final boolean copy) {
+        runSearch(query, response -> {
+            var printer = outputFactory.findCoordinatePrinter(outputFormat);
+            var snippets = Arrays.stream(response.docs())
+                    .map(printer::provideCoordinates)
+                    .map(String::stripIndent)
+                    .toList();
+            System.out.print(String.join(System.lineSeparator(), snippets));
+
+            if (copy && response.numFound() == 1 && !snippets.isEmpty()) {
+                System.err.println(
+                        clipboard.copy(snippets.getFirst())
+                                ? "Snippet copied to clipboard."
+                                : "Could not copy to clipboard.");
+            }
+        });
+    }
+
+    private void runSearch(final SearchQuery query, final Consumer<SearchResponse.Response> onSuccess) {
         performSearch(query)
                 .map(response -> performAdditionalSearch(query, response))
-                .ifPresentOrElse(
-                        response -> {
-                            if (reportVulnerabilities) {
-                                processResponse(query, response);
-                            }
-                            printResponse(query, response, outputFormat, reportVulnerabilities, copy);
-                        },
-                        failure -> {
-                            throw new McsRuntimeException(failure);
-                        });
+                .ifPresentOrElse(onSuccess, failure -> {
+                    throw new McsRuntimeException(failure);
+                });
     }
 
     private SearchResponse.Response performAdditionalSearch(

@@ -50,6 +50,10 @@ This tool supports the following modes of searching:
 ## Flags
 
 * All modes recognise the `-l <number>` switch, which lets you specify how many results you want to see _at most_.
+* In artifact searches, use `-q` or `--quiet` to print only dependency snippets, in the usual Maven format or the format selected with `-f`.
+  For example: `mcs search -q -f gav org.codehaus.plexus:plexus-utils:3.4.1`.
+  Multiple snippets are separated by a line break; no matches produce no output.
+  Quiet mode cannot be combined with `--show-vulnerabilities`.
 * In **Wildcard search** and **Coordinate search**, you can pass the `-c` (or `--copy`) flag.
   When the search returns exactly one result, MCS will copy the coordinates to your clipboard.
   On 🍎, this uses `pbcopy`. On 🪟, it uses `clip`. On 🐧, it tries `wl-copy`, `xclip` and `xsel`.

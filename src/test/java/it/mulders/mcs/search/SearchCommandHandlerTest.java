@@ -1,5 +1,7 @@
 package it.mulders.mcs.search;
 
+import static com.github.stefanbirkner.systemlambda.SystemLambda.tapSystemErr;
+import static com.github.stefanbirkner.systemlambda.SystemLambda.tapSystemOut;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
@@ -168,6 +170,24 @@ class SearchCommandHandlerTest implements WithAssertions {
                             false))
                     .isInstanceOf(RuntimeException.class);
         }
+    }
+
+    @Test
+    void copies_a_quiet_snippet_without_polluting_standard_output() throws Exception {
+        var handler = new SearchCommandHandler(clipboard, componentReportClient, new OutputFactory(), searchClient);
+        var coordinates = "org.codehaus.plexus:plexus-utils:3.4.1";
+        when(searchClient.search(any())).thenReturn(new Result.Success<>(new SearchResponse(singleArtifactResponse)));
+        when(clipboard.copy(coordinates)).thenReturn(true);
+
+        var stderr = tapSystemErr(() -> {
+            var stdout = tapSystemOut(
+                    () -> handler.searchQuiet(SearchQuery.search("plexus-utils").build(), "gav", true));
+            assertThat(stdout).isEqualTo(coordinates);
+        });
+
+        assertThat(stderr).isEqualTo("Snippet copied to clipboard." + System.lineSeparator());
+        verify(clipboard).copy(coordinates);
+        verifyNoInteractions(componentReportClient);
     }
 
     @Nested
