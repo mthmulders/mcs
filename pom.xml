@@ -52,7 +52,7 @@
         <jackson-jr.version>2.23.1</jackson-jr.version>
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
         <picocli.version>4.7.7</picocli.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <packageurl.version>1.5.0</packageurl.version>
         <junit-pioneer.version>2.3.0</junit-pioneer.version>
 
