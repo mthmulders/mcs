@@ -13,7 +13,30 @@ import java.util.Map;
 public class SearchResponseBodyHandler implements HttpResponse.BodyHandler<Result<SearchResponse>> {
     @Override
     public HttpResponse.BodySubscriber<Result<SearchResponse>> apply(final HttpResponse.ResponseInfo responseInfo) {
-        return asObject();
+        var statusCode = responseInfo.statusCode();
+        if (statusCode == 200) {
+            return asObject();
+        } else if (statusCode >= 400 && statusCode < 500) {
+            return HttpResponse.BodySubscribers.replacing(
+                    new Result.Failure<>(new IllegalStateException("""
+                            Unexpected status code %d from search.maven.org. This most likely indicates a problem with your request.
+
+                            If the problem persists, please open a conversation at
+
+                                https://github.com/mthmulders/mcs/discussions
+
+                            Make sure to at least provide your invocation of mcs and the version of mcs you're using.""".formatted(responseInfo.statusCode()))));
+        } else {
+            return HttpResponse.BodySubscribers.replacing(
+                    new Result.Failure<>(new IllegalStateException("""
+                            Unexpected status code %d from search.maven.org. This may be a temporary failure from search.maven.org.
+
+                            If the problem persists, please open a conversation at
+
+                                https://github.com/mthmulders/mcs/discussions
+
+                            Make sure to at least provide your invocation of mcs and the version of mcs you're using.""".formatted(responseInfo.statusCode()))));
+        }
     }
 
     static HttpResponse.BodySubscriber<Result<SearchResponse>> asObject() {
