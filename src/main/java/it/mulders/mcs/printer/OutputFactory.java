@@ -7,6 +7,10 @@ public class OutputFactory {
     public OutputFactory() {}
 
     public OutputPrinter findOutputPrinter(final String formatName) {
+        return findCoordinatePrinter(formatName);
+    }
+
+    public CoordinatePrinter findCoordinatePrinter(final String formatName) {
         return FormatType.providePrinter(formatName);
     }
 }

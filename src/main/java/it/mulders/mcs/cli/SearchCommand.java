@@ -47,6 +47,11 @@ public class SearchCommand implements Callable<Integer> {
             description = "Copy the coordinates to the clipboard when the search returns exactly one result")
     private boolean copy;
 
+    @CommandLine.Option(
+            names = {"-q", "--quiet"},
+            description = "Print only dependency snippets in the selected format")
+    private boolean quiet;
+
     private final SearchCommandHandler searchCommandHandler;
 
     @Inject
@@ -73,11 +78,20 @@ public class SearchCommand implements Callable<Integer> {
     @Override
     public Integer call() {
         var combinedQuery = String.join(" ", query);
-        System.out.printf("Searching for %s...%n", combinedQuery);
+        if (quiet && showVulnerabilities) {
+            throw new IllegalArgumentException("--quiet cannot be combined with --show-vulnerabilities.");
+        }
+        if (!quiet) {
+            System.out.printf("Searching for %s...%n", combinedQuery);
+        }
         var searchQuery =
                 SearchQuery.search(combinedQuery).withLimit(this.limit).build();
 
-        searchCommandHandler.search(searchQuery, responseFormat, showVulnerabilities, copy);
+        if (quiet) {
+            searchCommandHandler.searchQuiet(searchQuery, responseFormat, copy);
+        } else {
+            searchCommandHandler.search(searchQuery, responseFormat, showVulnerabilities, copy);
+        }
         return 0;
     }
 }

@@ -144,6 +144,9 @@ class AppIT implements WithAssertions {
             assertThat(output).anySatisfy(line -> assertThat(line).contains("<groupId>org.codehaus.plexus</groupId>"));
             assertThat(output).anySatisfy(line -> assertThat(line).contains("<artifactId>plexus-utils</artifactId>"));
             assertThat(output).anySatisfy(line -> assertThat(line).contains("<version>3.4.1</version>"));
+            assertThat(output).anySatisfy(line -> assertThat(line).contains("shorthand"));
+            assertThat(output).anySatisfy(line -> assertThat(line).contains("Searching for"));
+            assertThat(output).anySatisfy(line -> assertThat(line).contains("Pass -c or --copy"));
         }
 
         @StdIo
@@ -160,6 +163,94 @@ class AppIT implements WithAssertions {
 
             assertThat(output).anySatisfy(line -> assertThat(line).matches("Found (\\d*) results \\(showing 20\\)"));
             assertThat(output).anySatisfy(line -> assertThat(line).contains("org.jreleaser:jreleaser-maven-plugin:1"));
+        }
+
+        @StdIo
+        @Test
+        void quiet_search_prints_only_the_selected_format(StdErr err) throws Exception {
+            stubFor(get(urlPathMatching("/solrsearch/select*"))
+                    .willReturn(ok(getResourceAsString("/it/should_find_plexus_utils_341.json"))));
+
+            var output = tapSystemOut(() -> assertThat(App.doMain(
+                            components, "search", "--quiet", "-f", "jbang", "org.codehaus.plexus:plexus-utils:3.4.1"))
+                    .isZero());
+
+            assertThat(output).isEqualTo("//DEPS org.codehaus.plexus:plexus-utils:3.4.1");
+            assertThat(err.capturedLines()).isEmpty();
+        }
+
+        @StdIo
+        @Test
+        void quiet_shorthand_uses_the_default_format_without_notice_or_padding(StdErr err) throws Exception {
+            stubFor(get(urlPathMatching("/solrsearch/select*"))
+                    .willReturn(ok(getResourceAsString("/it/should_find_plexus_utils_341.json"))));
+
+            var output = tapSystemOut(() ->
+                    assertThat(App.doMain(components, "-q", "plexus-utils")).isZero());
+
+            assertThat(output).isEqualTo("""
+                    <dependency>
+                        <groupId>org.codehaus.plexus</groupId>
+                        <artifactId>plexus-utils</artifactId>
+                        <version>3.4.1</version>
+                    </dependency>""");
+            assertThat(err.capturedLines()).isEmpty();
+        }
+
+        @StdIo
+        @Test
+        void quiet_search_separates_multiple_snippets_with_one_line_break(StdErr err) throws Exception {
+            stubFor(get(urlPathMatching("/solrsearch/select*")).willReturn(ok("""
+                            {"response":{"numFound":2,"start":0,"docs":[
+                              {"id":"example:demo:2","g":"example","a":"demo","v":"2","p":"jar","timestamp":1630022910000},
+                              {"id":"example:demo","g":"example","a":"demo","latestVersion":"1","p":"jar","timestamp":1630022910000}
+                            ]}}
+                            """)));
+
+            var output = tapSystemOut(() -> assertThat(App.doMain(components, "search", "-q", "-f", "gav", "demo"))
+                    .isZero());
+
+            assertThat(output).isEqualTo(String.join(System.lineSeparator(), "example:demo:2", "example:demo:1"));
+            assertThat(err.capturedLines()).isEmpty();
+        }
+
+        @StdIo
+        @Test
+        void quiet_search_is_empty_when_nothing_matches(StdErr err) throws Exception {
+            stubFor(get(urlPathMatching("/solrsearch/select*")).willReturn(ok("""
+                            {"response":{"numFound":0,"start":0,"docs":[]}}
+                            """)));
+
+            var output = tapSystemOut(() -> assertThat(App.doMain(components, "search", "-q", "no-matches"))
+                    .isZero());
+
+            assertThat(output).isEmpty();
+            assertThat(err.capturedLines()).isEmpty();
+        }
+
+        @StdIo
+        @Test
+        void quiet_search_keeps_error_diagnostics_on_stderr(StdErr err) throws Exception {
+            stubFor(get(urlPathMatching("/solrsearch/select*"))
+                    .willReturn(ok(getResourceAsString("/it/should_find_plexus_utils_341.json"))));
+
+            var output = tapSystemOut(
+                    () -> assertThat(App.doMain(components, "search", "-q", "-f", "unknown", "plexus-utils"))
+                            .isNotZero());
+
+            assertThat(output).isEmpty();
+            assertThat(err.capturedLines()).anyMatch(line -> line.contains("Format type 'unknown' is not supported."));
+        }
+
+        @StdIo
+        @Test
+        void quiet_search_rejects_a_request_for_a_vulnerability_report(StdErr err) throws Exception {
+            var output = tapSystemOut(() -> assertThat(App.doMain(components, "-q", "-s", "plexus-utils"))
+                    .isNotZero());
+
+            assertThat(output).isEmpty();
+            assertThat(err.capturedLines())
+                    .anyMatch(line -> line.contains("--quiet cannot be combined with --show-vulnerabilities."));
         }
 
         @StdIo
